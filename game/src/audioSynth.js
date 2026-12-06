@@ -1,4 +1,4 @@
-// Offline procedural WebAudio synthesizer for Vespera Drift (user-gesture safe, zero external assets)
+// Offline procedural WebAudio synthesizer for Solis Cinder (user-gesture safe, zero external assets)
 
 export class AudioSynth {
   constructor() {
@@ -54,106 +54,42 @@ export class AudioSynth {
 
   updateThruster(intensity) {
     if (!this.ready || !this.ctx || !this.thrusterGain || !this.thrusterOsc) return;
+    const t = this.ctx.currentTime;
     if (this.muted) {
-      this.thrusterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      this.thrusterGain.gain.setTargetAtTime(0.0001, t, 0.05);
       return;
     }
-    const clamped = Math.max(0, Math.min(1, intensity));
-    const targetGain = clamped > 0.05 ? 0.035 * clamped : 0.0001;
-    const targetFreq = 50 + clamped * 38;
-    this.thrusterGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.06);
-    this.thrusterOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.08);
+    const c = Math.max(0, Math.min(1, intensity));
+    this.thrusterGain.gain.setTargetAtTime(c > 0.05 ? 0.035 * c : 0.0001, t, 0.06);
+    this.thrusterOsc.frequency.setTargetAtTime(50 + c * 38, t, 0.08);
   }
 
-  playScanPulse() {
+  playTone(type, f0, f1, dur, peak, delay = 0) {
     if (this.muted || !this.ready || !this.ctx) return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(740, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.55);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.62);
-  }
-
-  playEchoPing(isAnomaly = false) {
-    if (this.muted || !this.ready || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    const baseFreq = isAnomaly ? 1046.5 : 880;
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.14);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.34);
-  }
-
-  playDiscoveryChord(isAnomaly = false) {
-    if (this.muted || !this.ready || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const notes = isAnomaly ? [329.63, 440, 554.37, 659.25, 880] : [293.66, 369.99, 440, 587.33];
-    notes.forEach((freq, idx) => {
-      const start = now + idx * 0.075;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.055, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.95);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(start);
-      osc.stop(start + 1.0);
-    });
-  }
-
-  playUpgradeInstall() {
-    if (this.muted || !this.ready || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const freqs = [523.25, 659.25, 783.99, 1046.5];
-    freqs.forEach((f, i) => {
-      const start = now + i * 0.06;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.06, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.48);
-    });
-  }
-
-  playSkimShimmer() {
-    if (this.muted || !this.ready || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.linearRampToValueAtTime(620, now + 0.18);
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, now);
+    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.024, now + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.24);
+    osc.stop(now + dur + 0.03);
   }
+
+  playChord(type, freqs, dur, peak, step) {
+    freqs.forEach((f, i) => this.playTone(type, f, f, dur, peak, i * step));
+  }
+
+  playScanPulse() { this.playTone('sine', 740, 240, 0.58, 0.08); }
+  playEchoPing(isAnomaly = false) { const f = isAnomaly ? 1046.5 : 880; this.playTone('triangle', f, f * 1.18, 0.3, 0.055); }
+  playDiscoveryChord(isAnomaly = false) { this.playChord('sine', isAnomaly ? [329.63, 440, 554.37, 659.25, 880] : [293.66, 369.99, 440, 587.33], 0.9, 0.055, 0.07); }
+  playUpgradeInstall() { this.playChord('triangle', [523.25, 659.25, 783.99, 1046.5], 0.42, 0.06, 0.055); }
+  playSkimShimmer() { this.playTone('sine', 420, 620, 0.2, 0.024); }
+  playRoverHop() { this.playTone('sawtooth', 160, 320, 0.18, 0.04); }
+  playCoreDrill() { this.playTone('triangle', 520, 680, 0.14, 0.03); }
 }

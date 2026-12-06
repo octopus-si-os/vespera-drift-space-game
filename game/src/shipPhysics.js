@@ -1,62 +1,28 @@
 // Newtonian thrust, gravity wells, fuel skimming, hazard heating, and trajectory prediction
 
 export const BASE_SHIP_CONFIG = {
-  maxFuel: 100,
-  maxHull: 100,
-  thrustAccel: 215,
-  retroAccel: 145,
-  turnRate: 3.1,
-  fuelBurnPerSec: 6.4,
-  retroBurnPerSec: 4.8,
-  maxSpeed: 390,
-  drag: 0.045,
-  softeningSq: 3800,
-  cycleRate: 0.19,
+  maxFuel: 100, maxHull: 100, thrustAccel: 215, retroAccel: 145, turnRate: 3.1,
+  fuelBurnPerSec: 6.4, retroBurnPerSec: 4.8, maxSpeed: 390, drag: 0.045, softeningSq: 3800, cycleRate: 0.19,
 };
 
-/**
- * Creates the initial state of the survey cutter ISV Meridian-IV in stable inner-mid orbit.
- */
 export function createShipState(sector) {
   const startRadius = 610;
   const startAngle = -0.84;
-  const x = Math.cos(startAngle) * startRadius;
-  const y = Math.sin(startAngle) * startRadius;
-  // Counter-clockwise orbital tangent velocity so the player feels real orbital drift immediately
-  const tangentAngle = startAngle + Math.PI / 2;
-  const orbitalSpeed = 62;
+  const tangent = startAngle + Math.PI / 2;
   return {
-    x,
-    y,
-    vx: Math.cos(tangentAngle) * orbitalSpeed,
-    vy: Math.sin(tangentAngle) * orbitalSpeed,
-    angle: tangentAngle - 0.12,
-    angularVel: 0,
-    fuel: BASE_SHIP_CONFIG.maxFuel,
-    maxFuel: BASE_SHIP_CONFIG.maxFuel,
-    hull: BASE_SHIP_CONFIG.maxHull,
-    maxHull: BASE_SHIP_CONFIG.maxHull,
-    cycles: 0,
-    thrusting: 0,
-    braking: 0,
-    turnDir: 0,
-    skimmingBodyId: null,
-    hazardLevel: 0,
-    hazardSource: null,
-    fuelSpentTotal: 0,
-    fuelHarvestedTotal: 0,
-    distanceTraveled: 0,
-    waypointBodyId: null,
-    waypointPos: null,
-    trail: [],
-    rcsPuffs: [],
-    exhaustSparks: [],
+    x: Math.cos(startAngle) * startRadius, y: Math.sin(startAngle) * startRadius,
+    vx: Math.cos(tangent) * 62, vy: Math.sin(tangent) * 62,
+    angle: tangent - 0.12, angularVel: 0,
+    fuel: BASE_SHIP_CONFIG.maxFuel, maxFuel: BASE_SHIP_CONFIG.maxFuel,
+    hull: BASE_SHIP_CONFIG.maxHull, maxHull: BASE_SHIP_CONFIG.maxHull,
+    cycles: 0, thrusting: 0, braking: 0, turnDir: 0,
+    skimmingBodyId: null, hazardLevel: 0, hazardSource: null,
+    fuelSpentTotal: 0, fuelHarvestedTotal: 0, distanceTraveled: 0,
+    waypointBodyId: null, waypointPos: null,
+    trail: [], rcsPuffs: [], exhaustSparks: [],
   };
 }
 
-/**
- * Computes effective ship stats modified by installed field upgrades.
- */
 export function computeShipCapabilities(upgrades = []) {
   const has = (id) => upgrades.includes(id);
   return {
@@ -70,15 +36,10 @@ export function computeShipCapabilities(upgrades = []) {
   };
 }
 
-/**
- * Sums inverse-square softened gravitational acceleration from the star and planetary bodies.
- */
 export function computeGravityAcceleration(x, y, sector) {
   let ax = 0;
   let ay = 0;
-
-  const bodies = [sector.star, ...sector.bodies];
-  for (const body of bodies) {
+  for (const body of [sector.star, ...sector.bodies]) {
     const dx = body.x - x;
     const dy = body.y - y;
     const distSq = dx * dx + dy * dy;
@@ -86,49 +47,35 @@ export function computeGravityAcceleration(x, y, sector) {
     if (distSq > maxR * maxR * 1.9) continue;
     const dist = Math.sqrt(distSq + BASE_SHIP_CONFIG.softeningSq);
     const pull = body.mass / (dist * dist * dist);
-    // Smooth outer falloff outside gravityRadius so distant wells don't create noisy drift
-    const edgeRatio = Math.sqrt(distSq) / maxR;
-    const falloff = edgeRatio <= 1 ? 1 : Math.max(0, 1 - (edgeRatio - 1) / 0.38);
+    const edge = Math.sqrt(distSq) / maxR;
+    const falloff = edge <= 1 ? 1 : Math.max(0, 1 - (edge - 1) / 0.38);
     ax += dx * pull * falloff;
     ay += dy * pull * falloff;
   }
-
   return { ax, ay };
 }
 
-/**
- * Predicts future Newtonian drift path under local gravity wells (used for diegetic arc + chart).
- */
 export function predictTrajectory(ship, sector, steps = 84, dtStep = 0.085) {
   const points = [];
-  let px = ship.x;
-  let py = ship.y;
-  let vx = ship.vx;
-  let vy = ship.vy;
+  let px = ship.x, py = ship.y, vx = ship.vx, vy = ship.vy;
+  const damp = Math.exp(-BASE_SHIP_CONFIG.drag * dtStep);
+  const starLimitSq = (sector.star.radius + 8) ** 2;
 
   for (let i = 0; i < steps; i++) {
     const { ax, ay } = computeGravityAcceleration(px, py, sector);
-    vx += ax * dtStep;
-    vy += ay * dtStep;
-    const damp = Math.exp(-BASE_SHIP_CONFIG.drag * dtStep);
-    vx *= damp;
-    vy *= damp;
+    vx = (vx + ax * dtStep) * damp;
+    vy = (vy + ay * dtStep) * damp;
     px += vx * dtStep;
     py += vy * dtStep;
     points.push({ x: px, y: py, t: (i + 1) * dtStep });
-    if (px * px + py * py < (sector.star.radius + 8) ** 2) break;
+    if (px * px + py * py < starLimitSq) break;
   }
   return points;
 }
 
-/**
- * Estimates maximum navigable range radius from current remaining Fuel Δv.
- */
 export function computeFuelRangeRadius(ship, upgrades = []) {
   const caps = computeShipCapabilities(upgrades);
-  const fuelRatio = Math.max(0, ship.fuel / ship.maxFuel);
-  const bonus = caps.thrustFuelScale < 1 ? 1.18 : 1.0;
-  return 260 + fuelRatio * 1480 * bonus;
+  return 260 + Math.max(0, ship.fuel / ship.maxFuel) * 1480 * (caps.thrustFuelScale < 1 ? 1.18 : 1.0);
 }
 
 function normalizeAngle(rad) {
@@ -138,108 +85,81 @@ function normalizeAngle(rad) {
   return a;
 }
 
-/**
- * Steps Newtonian ship physics, fuel consumption, atmospheric skimming, and thermal hazards.
- */
+function burnFuel(ship, cost) {
+  const applied = Math.min(ship.fuel, cost);
+  ship.fuel = Math.max(0, ship.fuel - applied);
+  ship.fuelSpentTotal += applied;
+  return cost > 0 ? applied / cost : 0;
+}
+
 export function stepShipPhysics(ship, sector, controls, upgrades, dt) {
+  const cfg = BASE_SHIP_CONFIG;
   const caps = computeShipCapabilities(upgrades);
-  const events = {
-    skimming: false,
-    hazardHit: false,
-    thrustActive: false,
-    outOfFuel: false,
-  };
+  const events = { skimming: false, hazardHit: false, thrustActive: false, outOfFuel: false };
 
-  ship.cycles = Math.min(sector.maxCycles, ship.cycles + BASE_SHIP_CONFIG.cycleRate * dt);
+  ship.cycles = Math.min(sector.maxCycles, ship.cycles + cfg.cycleRate * dt);
 
-  // Turning (manual A/D or mouse assist when aiming)
   let turnInput = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
   if (turnInput === 0 && controls.aimAngle !== null && controls.mouseSteer) {
     const diff = normalizeAngle(controls.aimAngle - ship.angle);
-    if (Math.abs(diff) > 0.05) {
-      turnInput = Math.max(-1, Math.min(1, diff * 3.5));
-    }
+    if (Math.abs(diff) > 0.05) turnInput = Math.max(-1, Math.min(1, diff * 3.5));
   }
   ship.turnDir = turnInput;
-  ship.angle = normalizeAngle(ship.angle + turnInput * BASE_SHIP_CONFIG.turnRate * dt);
+  ship.angle = normalizeAngle(ship.angle + turnInput * cfg.turnRate * dt);
 
-  // Main thruster and retro-brake
-  let ax = 0;
-  let ay = 0;
+  let ax = 0, ay = 0;
   ship.thrusting = 0;
   ship.braking = 0;
 
   if (controls.thrust && ship.fuel > 0.05) {
-    const fuelCost = BASE_SHIP_CONFIG.fuelBurnPerSec * caps.thrustFuelScale * dt;
-    const applied = Math.min(ship.fuel, fuelCost);
-    const ratio = fuelCost > 0 ? applied / fuelCost : 0;
-    ship.fuel = Math.max(0, ship.fuel - applied);
-    ship.fuelSpentTotal += applied;
-    ax += Math.cos(ship.angle) * BASE_SHIP_CONFIG.thrustAccel * ratio;
-    ay += Math.sin(ship.angle) * BASE_SHIP_CONFIG.thrustAccel * ratio;
+    const ratio = burnFuel(ship, cfg.fuelBurnPerSec * caps.thrustFuelScale * dt);
+    ax += Math.cos(ship.angle) * cfg.thrustAccel * ratio;
+    ay += Math.sin(ship.angle) * cfg.thrustAccel * ratio;
     ship.thrusting = ratio;
     events.thrustActive = ratio > 0.1;
-  } else if (controls.thrust && ship.fuel <= 0.05) {
+  } else if (controls.thrust) {
     events.outOfFuel = true;
   }
 
   if (controls.brake && ship.fuel > 0.05) {
-    const speed = Math.hypot(ship.vx, ship.vy);
-    if (speed > 2) {
-      const fuelCost = BASE_SHIP_CONFIG.retroBurnPerSec * caps.retroFuelScale * dt;
-      const applied = Math.min(ship.fuel, fuelCost);
-      const ratio = fuelCost > 0 ? applied / fuelCost : 0;
-      ship.fuel = Math.max(0, ship.fuel - applied);
-      ship.fuelSpentTotal += applied;
-      const decel = BASE_SHIP_CONFIG.retroAccel * caps.retroPowerScale * ratio;
-      ax -= (ship.vx / speed) * decel;
-      ay -= (ship.vy / speed) * decel;
+    const spd = Math.hypot(ship.vx, ship.vy);
+    if (spd > 2) {
+      const ratio = burnFuel(ship, cfg.retroBurnPerSec * caps.retroFuelScale * dt);
+      const decel = cfg.retroAccel * caps.retroPowerScale * ratio;
+      ax -= (ship.vx / spd) * decel;
+      ay -= (ship.vy / spd) * decel;
       ship.braking = ratio;
       events.thrustActive = true;
     }
   }
 
-  // Gravity wells
   const grav = computeGravityAcceleration(ship.x, ship.y, sector);
-  ax += grav.ax;
-  ay += grav.ay;
-
-  // Integrate velocity + light space-dust damping
-  ship.vx += ax * dt;
-  ship.vy += ay * dt;
-  const damp = Math.exp(-BASE_SHIP_CONFIG.drag * dt);
-  ship.vx *= damp;
-  ship.vy *= damp;
+  const damp = Math.exp(-cfg.drag * dt);
+  ship.vx = (ship.vx + (ax + grav.ax) * dt) * damp;
+  ship.vy = (ship.vy + (ay + grav.ay) * dt) * damp;
 
   const speed = Math.hypot(ship.vx, ship.vy);
-  if (speed > BASE_SHIP_CONFIG.maxSpeed) {
-    const scale = BASE_SHIP_CONFIG.maxSpeed / speed;
-    ship.vx *= scale;
-    ship.vy *= scale;
+  if (speed > cfg.maxSpeed) {
+    ship.vx *= cfg.maxSpeed / speed;
+    ship.vy *= cfg.maxSpeed / speed;
   }
 
-  const prevX = ship.x;
-  const prevY = ship.y;
+  const prevX = ship.x, prevY = ship.y;
   ship.x += ship.vx * dt;
   ship.y += ship.vy * dt;
   ship.distanceTraveled += Math.hypot(ship.x - prevX, ship.y - prevY);
 
-  // Soft outer-sector boundary bounce back toward center
+  // Soft outer boundary reflection
   const radialDist = Math.hypot(ship.x, ship.y);
   const maxBound = sector.radius + 170;
   if (radialDist > maxBound) {
-    const nx = ship.x / radialDist;
-    const ny = ship.y / radialDist;
+    const nx = ship.x / radialDist, ny = ship.y / radialDist;
     ship.x = nx * maxBound;
     ship.y = ny * maxBound;
-    const radialVel = ship.vx * nx + ship.vy * ny;
-    if (radialVel > 0) {
-      ship.vx -= nx * radialVel * 1.35;
-      ship.vy -= ny * radialVel * 1.35;
-    }
+    const rv = ship.vx * nx + ship.vy * ny;
+    if (rv > 0) { ship.vx -= nx * rv * 1.35; ship.vy -= ny * rv * 1.35; }
   }
 
-  // Collision repulsion + thermal hazards + fuel skimming
   ship.skimmingBodyId = null;
   ship.hazardLevel = 0;
   ship.hazardSource = null;
@@ -253,8 +173,7 @@ export function stepShipPhysics(ship, sector, controls, upgrades, dt) {
     events.hazardHit = true;
   }
   if (starDist < sector.star.radius + 16) {
-    const nx = ship.x / (starDist || 1);
-    const ny = ship.y / (starDist || 1);
+    const nx = ship.x / (starDist || 1), ny = ship.y / (starDist || 1);
     ship.x = nx * (sector.star.radius + 16);
     ship.y = ny * (sector.star.radius + 16);
     ship.vx = nx * 90;
@@ -264,14 +183,12 @@ export function stepShipPhysics(ship, sector, controls, upgrades, dt) {
   }
 
   for (const body of sector.bodies) {
-    const dx = ship.x - body.x;
-    const dy = ship.y - body.y;
+    const dx = ship.x - body.x, dy = ship.y - body.y;
     const dist = Math.hypot(dx, dy);
     const minSurface = body.radius + 13;
 
     if (dist < minSurface) {
-      const nx = dx / (dist || 1);
-      const ny = dy / (dist || 1);
+      const nx = dx / (dist || 1), ny = dy / (dist || 1);
       ship.x = body.x + nx * minSurface;
       ship.y = body.y + ny * minSurface;
       const vn = ship.vx * nx + ship.vy * ny;
@@ -293,30 +210,25 @@ export function stepShipPhysics(ship, sector, controls, upgrades, dt) {
       events.hazardHit = true;
     }
 
-    // Gas-giant atmospheric skimming or cryo-comet fuel harvest
     if (body.fuelSource && body.skimRadius && dist < body.skimRadius && ship.fuel < ship.maxFuel) {
-      const activeBoost = controls.interact ? 1.55 : 0.85;
-      const gained = (body.fuelRate ?? 16) * caps.skimMultiplier * activeBoost * dt;
-      const actualGain = Math.min(ship.maxFuel - ship.fuel, gained);
-      ship.fuel += actualGain;
-      ship.fuelHarvestedTotal += actualGain;
+      const gained = Math.min(ship.maxFuel - ship.fuel, (body.fuelRate ?? 16) * caps.skimMultiplier * (controls.interact ? 1.55 : 0.85) * dt);
+      ship.fuel += gained;
+      ship.fuelHarvestedTotal += gained;
       ship.skimmingBodyId = body.id;
       events.skimming = true;
     }
   }
 
-  // Passive solar collector trickle when Cryo-Fuel Scoop is installed and safely outside corona
   if (caps.passiveSolarTrickle > 0 && starDist > sector.star.hazardRadius && starDist < 950 && ship.fuel < ship.maxFuel) {
-    const trickle = caps.passiveSolarTrickle * dt;
-    ship.fuel = Math.min(ship.maxFuel, ship.fuel + trickle);
+    const trickle = Math.min(ship.maxFuel - ship.fuel, caps.passiveSolarTrickle * dt);
+    ship.fuel += trickle;
     ship.fuelHarvestedTotal += trickle;
   }
 
-  // Record breadcrumb trail for crisp orbital wake visuals
-  if (ship.trail.length === 0 || Math.hypot(ship.x - ship.trail[ship.trail.length - 1].x, ship.y - ship.trail[ship.trail.length - 1].y) > 7) {
+  const last = ship.trail[ship.trail.length - 1];
+  if (!last || Math.hypot(ship.x - last.x, ship.y - last.y) > 7) {
     ship.trail.push({ x: ship.x, y: ship.y, thrusting: ship.thrusting > 0.1 });
     if (ship.trail.length > 72) ship.trail.shift();
   }
-
   return events;
 }

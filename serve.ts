@@ -1,4 +1,4 @@
-// Local static HTTP server for Vespera Drift: Cinder Reach (Node 22 stdlib only)
+// Local static HTTP server for Solis Cinder — Meridian-IV Expedition (Node 22 stdlib only)
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -80,5 +80,5 @@ function handleStaticRequest(req: IncomingMessage, res: ServerResponse): void {
 const port = parsePort(process.argv.slice(2));
 const server = createServer(handleStaticRequest);
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Vespera Drift serving game/ at http://127.0.0.1:${port}`);
+  console.log(`Solis Cinder serving game/ at http://127.0.0.1:${port}`);
 });

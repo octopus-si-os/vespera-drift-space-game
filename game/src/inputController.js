@@ -1,4 +1,18 @@
-// Keyboard and mouse input controller for Vespera Drift
+// Keyboard and mouse input controller for orbital flight and planetary surface rover modes
+
+const PREVENT_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
+const KEY_ACTIONS = {
+  Space: (cb) => cb.onScan?.(),
+  KeyM: (cb) => cb.onToggleChart?.(),
+  Tab: (cb) => cb.onToggleChart?.(),
+  KeyN: (cb) => cb.onToggleMute?.(),
+  KeyL: (cb) => cb.onLandRover?.(),
+  KeyR: (cb) => cb.onLaunchOrbit?.(),
+  Digit1: (cb) => cb.onUpgradeIndex?.(0),
+  Digit2: (cb) => cb.onUpgradeIndex?.(1),
+  Digit3: (cb) => cb.onUpgradeIndex?.(2),
+  Enter: (cb) => cb.onConfirm?.(),
+};
 
 export class InputController {
   constructor(canvas, callbacks = {}) {
@@ -6,107 +20,62 @@ export class InputController {
     this.callbacks = callbacks;
     this.keys = new Set();
     this.mouseScreen = { x: 0, y: 0, inside: false, down: false };
-    this.boundHandlers = {};
     this.attach();
   }
 
   attach() {
-    this.boundHandlers.keydown = (e) => this.onKeyDown(e);
-    this.boundHandlers.keyup = (e) => this.onKeyUp(e);
-    this.boundHandlers.mousemove = (e) => this.onMouseMove(e);
-    this.boundHandlers.mousedown = (e) => this.onMouseDown(e);
-    this.boundHandlers.mouseup = () => {
-      this.mouseScreen.down = false;
-    };
-    this.boundHandlers.wheel = (e) => this.onWheel(e);
-
-    window.addEventListener('keydown', this.boundHandlers.keydown);
-    window.addEventListener('keyup', this.boundHandlers.keyup);
-    this.canvas.addEventListener('mousemove', this.boundHandlers.mousemove);
-    this.canvas.addEventListener('mousedown', this.boundHandlers.mousedown);
-    window.addEventListener('mouseup', this.boundHandlers.mouseup);
-    this.canvas.addEventListener('wheel', this.boundHandlers.wheel, { passive: false });
-  }
-
-  onKeyDown(e) {
-    if (this.callbacks.onUserGesture) this.callbacks.onUserGesture();
-    const code = e.code;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
+    window.addEventListener('keydown', (e) => this.onKeyDown(e));
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('mouseup', () => { this.mouseScreen.down = false; });
+    this.canvas.addEventListener('mousemove', (e) => this.updateMouse(e));
+    this.canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
+    this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-    }
-    const wasDown = this.keys.has(code);
-    this.keys.add(code);
-
-    if (wasDown) return;
-
-    if (code === 'Space' && this.callbacks.onScan) {
-      this.callbacks.onScan();
-    } else if ((code === 'KeyM' || code === 'Tab') && this.callbacks.onToggleChart) {
-      this.callbacks.onToggleChart();
-    } else if (code === 'KeyN' && this.callbacks.onToggleMute) {
-      this.callbacks.onToggleMute();
-    } else if (code === 'Digit1' && this.callbacks.onUpgradeIndex) {
-      this.callbacks.onUpgradeIndex(0);
-    } else if (code === 'Digit2' && this.callbacks.onUpgradeIndex) {
-      this.callbacks.onUpgradeIndex(1);
-    } else if (code === 'Digit3' && this.callbacks.onUpgradeIndex) {
-      this.callbacks.onUpgradeIndex(2);
-    } else if (code === 'Enter' && this.callbacks.onConfirm) {
-      this.callbacks.onConfirm();
-    }
+      this.callbacks.onZoomDelta?.(e.deltaY > 0 ? -0.08 : 0.08);
+    }, { passive: false });
   }
 
-  onKeyUp(e) {
-    this.keys.delete(e.code);
-  }
-
-  onMouseMove(e) {
+  updateMouse(e) {
     const rect = this.canvas.getBoundingClientRect();
     this.mouseScreen.x = e.clientX - rect.left;
     this.mouseScreen.y = e.clientY - rect.top;
     this.mouseScreen.inside = true;
   }
 
+  onKeyDown(e) {
+    this.callbacks.onUserGesture?.();
+    if (PREVENT_KEYS.has(e.code)) e.preventDefault();
+    if (this.keys.has(e.code)) return;
+    this.keys.add(e.code);
+    KEY_ACTIONS[e.code]?.(this.callbacks);
+  }
+
   onMouseDown(e) {
-    if (this.callbacks.onUserGesture) this.callbacks.onUserGesture();
+    this.callbacks.onUserGesture?.();
     if (e.button !== 0) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    this.mouseScreen.x = sx;
-    this.mouseScreen.y = sy;
+    this.updateMouse(e);
     this.mouseScreen.down = true;
-    if (this.callbacks.onCanvasClick) {
-      this.callbacks.onCanvasClick(sx, sy);
-    }
+    this.callbacks.onCanvasClick?.(this.mouseScreen.x, this.mouseScreen.y);
   }
 
-  onWheel(e) {
-    e.preventDefault();
-    if (this.callbacks.onZoomDelta) {
-      this.callbacks.onZoomDelta(e.deltaY > 0 ? -0.08 : 0.08);
-    }
-  }
-
-  readControls(ship, renderer) {
-    const thrust = this.keys.has('KeyW') || this.keys.has('ArrowUp');
-    const brake = this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const left = this.keys.has('KeyA') || this.keys.has('ArrowLeft');
-    const right = this.keys.has('KeyD') || this.keys.has('ArrowRight');
-    const interact = this.keys.has('KeyE');
-
+  readControls(ship, renderer, isSurfaceMode = false) {
+    const has = (k) => this.keys.has(k);
+    const thrust = has('KeyW') || has('ArrowUp');
+    const brake = has('KeyS') || has('ArrowDown') || has('ShiftLeft') || has('ShiftRight');
+    const left = has('KeyA') || has('ArrowLeft');
+    const right = has('KeyD') || has('ArrowRight');
     let aimAngle = null;
-    if (this.mouseScreen.down && renderer) {
+    if (!isSurfaceMode && this.mouseScreen.down && renderer) {
       const world = renderer.screenToWorld(this.mouseScreen.x, this.mouseScreen.y);
       aimAngle = Math.atan2(world.y - ship.y, world.x - ship.x);
     }
-
     return {
-      thrust: thrust || (this.mouseScreen.down && !left && !right),
+      thrust: isSurfaceMode ? thrust : thrust || (this.mouseScreen.down && !left && !right),
       brake,
       left,
       right,
-      interact,
+      interact: has('KeyE'),
+      drill: has('Space'),
       aimAngle,
       mouseSteer: this.mouseScreen.down,
     };

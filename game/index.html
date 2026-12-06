@@ -3,67 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vespera Drift — Cinder Reach Cartography</title>
+  <title>SOLIS CINDER — Meridian-IV Expedition</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div id="game-shell" class="game-shell">
-    <canvas id="space-canvas" aria-label="Vespera Drift Space Exploration Viewport"></canvas>
-
-    <!-- Diegetic HUD Layer -->
+    <canvas id="space-canvas" aria-label="Solis Cinder Viewport"></canvas>
     <div id="hud-layer" class="hud-layer">
-      <!-- Top Bar: Brand Badge + Telemetry Strip + Minimap/Controls -->
       <header class="hud-top">
         <div class="brand-badge">
           <div class="brand-emblem" aria-hidden="true"></div>
           <div class="brand-text">
-            <span class="brand-title">VESPERA DRIFT</span>
-            <span id="sector-subtitle" class="brand-sub">CINDER REACH • SECTOR #42</span>
+            <span class="brand-title">SOLIS CINDER</span>
+            <span id="sector-subtitle" class="brand-sub">MERIDIAN-IV EXPEDITION • SECTOR #42</span>
           </div>
         </div>
-
-        <section class="telemetry-strip" aria-label="Ship Telemetry">
+        <section class="telemetry-strip" aria-label="Telemetry">
           <div class="metric-box" id="metric-fuel">
-            <div class="metric-head">
-              <span class="metric-label">FUEL ΔV</span>
-              <span id="val-fuel" class="metric-value">100%</span>
-            </div>
+            <div class="metric-head"><span id="lbl-fuel" class="metric-label">FUEL ΔV</span><span id="val-fuel" class="metric-value">100%</span></div>
             <div class="metric-track"><div id="bar-fuel" class="metric-fill fill-fuel"></div></div>
           </div>
           <div class="metric-box" id="metric-hull">
-            <div class="metric-head">
-              <span class="metric-label">HULL</span>
-              <span id="val-hull" class="metric-value">100%</span>
-            </div>
+            <div class="metric-head"><span id="lbl-hull" class="metric-label">HULL</span><span id="val-hull" class="metric-value">100%</span></div>
             <div class="metric-track"><div id="bar-hull" class="metric-fill fill-hull"></div></div>
           </div>
           <div class="metric-box metric-compact" id="metric-cores">
-            <div class="metric-head">
-              <span class="metric-label">DATA CORES</span>
-              <span id="val-cores" class="metric-value val-gold">0 / 8</span>
-            </div>
-            <div class="metric-sub" id="val-charted">0 WORLDS CHARTED</div>
+            <div class="metric-head"><span id="lbl-cores" class="metric-label">CORES</span><span id="val-cores" class="metric-value val-gold">0 / 12</span></div>
+            <div class="metric-sub" id="val-charted">0 / 9 CHARTED</div>
           </div>
           <div class="metric-box metric-compact" id="metric-cycles">
-            <div class="metric-head">
-              <span class="metric-label">CYCLES</span>
-              <span id="val-cycles" class="metric-value val-cyan">0.0 / 30</span>
-            </div>
-            <div class="metric-sub" id="val-speed">VEL 0.0 m/s</div>
+            <div class="metric-head"><span id="lbl-cycles" class="metric-label">CYCLE</span><span id="val-cycles" class="metric-value val-cyan">0.0 / 30</span></div>
+            <div class="metric-sub" id="val-speed">VEL 0 m/s</div>
           </div>
         </section>
-
         <div class="hud-top-right">
           <div class="quick-actions">
-            <button id="btn-chart" class="hud-btn" type="button" title="Toggle Tactical Sector Chart (M)">
-              <span class="kbd">M</span> CHART
-            </button>
-            <button id="btn-scan" class="hud-btn hud-btn-cyan" type="button" title="Emit Active Spectral Pulse (Space)">
-              <span class="kbd">SPC</span> SCAN
-            </button>
-            <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio Synth (N)">
-              <span class="kbd">N</span> SFX
-            </button>
+            <button id="btn-land" class="hud-btn hud-btn-gold hidden" type="button"><span class="kbd">L</span> LAND ROVER</button>
+            <button id="btn-chart" class="hud-btn" type="button"><span class="kbd">M</span> CHART</button>
+            <button id="btn-scan" class="hud-btn hud-btn-cyan" type="button"><span class="kbd">SPC</span> SCAN</button>
+            <button id="btn-mute" class="hud-btn" type="button"><span class="kbd">N</span> SFX</button>
           </div>
           <div class="minimap-frame" id="minimap-frame">
             <canvas id="minimap-canvas" width="144" height="144"></canvas>
@@ -72,83 +50,67 @@
         </div>
       </header>
 
-      <!-- Tactical Chart Banner (Visible in Chart Mode) -->
       <div id="chart-banner" class="chart-banner hidden">
-        <div class="chart-banner-title">TACTICAL SECTOR CHART — GRAVITY &amp; DELTA-V PROJECTION</div>
-        <div class="chart-banner-sub" id="chart-route-readout">
-          CLICK ANY BODY TO PLOT SLINGSHOT WAYPOINT • DASHED RING SHOWS CURRENT FUEL ENVELOPE
-        </div>
+        <div class="chart-banner-title">ASTROLABE SECTOR CHART — FRONTIER ZONES &amp; ΔV ROUTE ANALYSIS</div>
+        <div class="chart-banner-sub" id="chart-route-readout">CLICK ANY BODY TO PLOT SLINGSHOT WAYPOINT • DASHED RING SHOWS CURRENT FUEL ENVELOPE</div>
       </div>
 
-      <!-- Tactical Chart Legend (Visible in Chart Mode) -->
       <aside id="chart-legend" class="chart-legend hidden" aria-label="Chart Legend">
         <div class="legend-title">CARTOGRAPHY KEY</div>
-        <div class="legend-row"><span class="dot dot-emerald"></span><span>Charted World / Fuel Skim</span></div>
-        <div class="legend-row"><span class="dot dot-gold"></span><span>Precursor Anomaly / Gate</span></div>
-        <div class="legend-row"><span class="dot dot-violet"></span><span>? Uncharted Sensor Signal</span></div>
-        <div class="legend-row"><span class="line line-cyan"></span><span>Current Fuel Δv Envelope</span></div>
-        <div class="legend-row"><span class="line line-gold"></span><span>Plotted Slingshot Route</span></div>
+        <div class="legend-row"><span class="dot dot-emerald"></span><span>Charted / Fuel Skim</span></div>
+        <div class="legend-row"><span class="dot dot-gold"></span><span>Anomaly / Rift Gate</span></div>
+        <div class="legend-row"><span class="dot dot-violet"></span><span>? Veiled Signal</span></div>
+        <div class="legend-row"><span class="line line-cyan"></span><span>Fuel Δv Reach Ring</span></div>
+        <div class="legend-row"><span class="line line-gold"></span><span>Slingshot Route</span></div>
+        <div class="legend-row"><span class="line line-danger"></span><span>Direct (Out of Δv)</span></div>
       </aside>
 
-      <!-- Contextual Non-Blocking Discovery & Upgrade Card -->
+      <aside id="surface-banner" class="surface-banner hidden" aria-label="Surface Mission">
+        <div class="surface-kicker" id="surface-kicker">SURFACE ROVER DESCENT • MERIDIAN-IV LANDER</div>
+        <div class="surface-title" id="surface-title">VESPER-III CRYSTALLINE RIFT</div>
+        <div class="surface-sub" id="surface-sub">DRILL GLOWING CORE SITES [SPACE/CLICK] • PRESS [R] TO LAUNCH TO ORBIT</div>
+      </aside>
+
       <aside id="discovery-card" class="discovery-card hidden" aria-live="polite">
         <div class="card-kicker" id="card-kicker">DISCOVERY DECODED</div>
-        <h2 class="card-title" id="card-title">Vesper-III Relic Monolith</h2>
+        <h2 class="card-title" id="card-title">Outer Rift Jump Gate</h2>
         <p class="card-body" id="card-body"></p>
         <div class="card-meta" id="card-meta"></div>
         <div id="upgrade-rack" class="upgrade-rack hidden">
-          <div class="upgrade-rack-label">FIELD UPGRADE AVAILABLE — SELECT [1–3] OR CLICK</div>
+          <div class="upgrade-rack-label">FIELD UPGRADE DECISION — SELECT [1–3] OR CLICK</div>
           <div id="upgrade-choices" class="upgrade-choices"></div>
         </div>
       </aside>
 
-      <!-- Status Toast / Proximity Prompt -->
       <div id="proximity-prompt" class="proximity-prompt hidden"></div>
 
-      <!-- Bottom Row: Ship Systems/Controls (Left) + Discovery Log (Right) -->
       <footer class="hud-bottom">
         <div class="systems-dock">
           <div class="upgrades-installed" id="upgrades-installed">
             <span class="dock-label">SHIP SYSTEMS</span>
-            <div id="upgrade-chips" class="upgrade-chips">
-              <span class="chip chip-base">ISV MERIDIAN-IV • STOCK DRIVE</span>
-            </div>
+            <div id="upgrade-chips" class="upgrade-chips"><span class="chip chip-base">ISV MERIDIAN-IV • STOCK DRIVE</span></div>
           </div>
-          <div class="controls-bar">
-            <span><kbd>WASD</kbd> Thrust</span>
-            <span><kbd>SPACE</kbd> Spectral Scan</span>
-            <span><kbd>E</kbd> Survey / Scoop</span>
-            <span><kbd>M</kbd> Sector Chart</span>
-            <span><kbd>CLICK</kbd> Plot Waypoint</span>
+          <div class="controls-bar" id="controls-bar">
+            <span><kbd>WASD</kbd> Thrust</span><span><kbd>SPACE</kbd> Scan</span><span><kbd>E</kbd> Survey/Skim</span><span><kbd>L</kbd> Land Rover</span><span><kbd>M</kbd> Chart</span>
           </div>
         </div>
-
         <section class="discovery-log-panel" aria-label="Discovery Log">
-          <div class="log-header">
-            <span class="log-title">DISCOVERY LOG</span>
-            <span id="log-count" class="log-count">0 ENTRIES</span>
-          </div>
+          <div class="log-header"><span class="log-title">DISCOVERY LOG</span><span id="log-count" class="log-count">0 ENTRIES</span></div>
           <ul id="log-list" class="log-list"></ul>
         </section>
       </footer>
     </div>
 
-    <!-- Title Screen Overlay (Shown only on normal interactive boot) -->
     <div id="title-overlay" class="modal-overlay hidden">
       <div class="title-panel">
-        <div class="title-kicker">ISV MERIDIAN-IV • DEEP-SPACE SURVEY CUTTER</div>
-        <h1 class="title-main">VESPERA DRIFT</h1>
-        <div class="title-sub">CINDER REACH CARTOGRAPHY</div>
-        <p class="title-desc">
-          Pilot an experimental survey cutter through an uncharted cinder-star system.
-          Use real Newtonian thrust and gravity slingshots, skim gas giants and cryo-comets
-          for fuel, ping hidden anomalies with your spectral scanner, install field upgrades,
-          and awaken the Outer Rift Jump Gate.
-        </p>
+        <div class="title-kicker">ISV MERIDIAN-IV • ORBITAL &amp; SURFACE SURVEY EXPEDITION</div>
+        <h1 class="title-main">SOLIS CINDER</h1>
+        <div class="title-sub">MERIDIAN-IV EXPEDITION</div>
+        <p class="title-desc">Pilot ISV Meridian-IV across an uncharted amber-star frontier. Ride gravity slingshots, skim ringed gas giants for Delta-V, scan veiled anomalies, deploy your surface rover onto alien worlds to drill precursor cores, and ignite the Outer Rift Jump Gate.</p>
         <div class="title-pillars">
-          <div class="pillar"><strong>NEWTONIAN DRIFT</strong><span>Plan arcs around gravity wells</span></div>
-          <div class="pillar"><strong>FUEL &amp; CYCLES</strong><span>Skim giants or risk deep ventures</span></div>
-          <div class="pillar"><strong>SPECTRAL DISCOVERY</strong><span>Decode relics &amp; unlock upgrades</span></div>
+          <div class="pillar"><strong>NEWTONIAN ORBITS</strong><span>Gravity slingshots &amp; ΔV routing</span></div>
+          <div class="pillar"><strong>SURFACE ROVERS</strong><span>Land [L] &amp; drill alien biomes</span></div>
+          <div class="pillar"><strong>FIELD UPGRADES</strong><span>Discoveries reshape your route</span></div>
         </div>
         <div class="title-actions">
           <button id="btn-launch" class="primary-btn" type="button">LAUNCH EXPEDITION</button>
@@ -157,34 +119,20 @@
       </div>
     </div>
 
-    <!-- Expedition Debrief / Cartographer's Dossier Overlay -->
     <div id="debrief-overlay" class="modal-overlay debrief-overlay hidden">
       <div class="debrief-panel">
         <div class="debrief-header">
           <div>
             <div class="debrief-kicker" id="debrief-kicker">EXPEDITION COMPLETE • CARTOGRAPHER'S DOSSIER</div>
-            <h2 class="debrief-title" id="debrief-title">CINDER REACH CHARTED</h2>
+            <h2 class="debrief-title" id="debrief-title">SOLIS CINDER CHARTED</h2>
           </div>
-          <div class="debrief-rank-badge">
-            <span class="rank-label">SURVEY RANK</span>
-            <span id="debrief-rank" class="rank-grade">ASTRALIS MASTER</span>
-          </div>
+          <div class="debrief-rank-badge"><span class="rank-label">SURVEY RANK</span><span id="debrief-rank" class="rank-grade">ASTRALIS MASTER</span></div>
         </div>
-
         <div class="debrief-stats" id="debrief-stats"></div>
-
         <div class="debrief-columns">
-          <div class="debrief-col">
-            <h3 class="debrief-section-title">COMPLETE DISCOVERY LOG</h3>
-            <ul id="debrief-log-list" class="debrief-log-list"></ul>
-          </div>
-          <div class="debrief-col debrief-col-narrow">
-            <h3 class="debrief-section-title">INSTALLED UPGRADES</h3>
-            <ul id="debrief-upgrades-list" class="debrief-upgrades-list"></ul>
-            <div class="debrief-verdict" id="debrief-verdict"></div>
-          </div>
+          <div class="debrief-col"><h3 class="debrief-section-title">COMPLETE DISCOVERY LOG</h3><ul id="debrief-log-list" class="debrief-log-list"></ul></div>
+          <div class="debrief-col debrief-col-narrow"><h3 class="debrief-section-title">INSTALLED UPGRADES</h3><ul id="debrief-upgrades-list" class="debrief-upgrades-list"></ul><div class="debrief-verdict" id="debrief-verdict"></div></div>
         </div>
-
         <div class="debrief-actions">
           <button id="btn-play-again" class="primary-btn" type="button">LAUNCH NEW SECTOR</button>
           <button id="btn-continue-free" class="secondary-btn" type="button">INSPECT SECTOR CHART</button>
@@ -192,7 +140,6 @@
       </div>
     </div>
   </div>
-
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

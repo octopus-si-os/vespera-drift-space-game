@@ -1,4 +1,4 @@
-// Vespera Drift: Cinder Reach — make.fun entry hand-in script (Node 22 stdlib + vendor/makefun-game.ts)
+// Solis Cinder — Meridian-IV Expedition — make.fun entry hand-in script (Node 22 stdlib + vendor/makefun-game.ts)
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ function runHandIn(): void {
   } catch (err) {
     if (err instanceof DossierError) {
       const limitTag = err.limit ? ` [limit=${err.limit}]` : '';
-      console.error(`Vespera Drift hand-in refused${limitTag}: ${err.message}`);
+      console.error(`Solis Cinder hand-in refused${limitTag}: ${err.message}`);
       process.exitCode = 1;
       return;
     }

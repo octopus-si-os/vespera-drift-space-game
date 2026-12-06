@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover&seed=42" },
-  { "name": "2-discovery.jpg", "query": "?shot=discovery&seed=42" },
+  { "name": "2-surface.jpg", "query": "?shot=surface&seed=42" },
   { "name": "3-chart.jpg", "query": "?shot=chart&seed=42" },
-  { "name": "4-debrief.jpg", "query": "?shot=debrief&seed=42" }
+  { "name": "4-discovery.jpg", "query": "?shot=discovery&seed=42" }
 ]

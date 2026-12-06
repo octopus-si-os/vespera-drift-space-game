@@ -1,10 +1,13 @@
-// Seeded procedural star-system generator for Vespera Drift: Cinder Reach
+// Seeded procedural star-system generator for Solis Cinder — Meridian-IV Expedition
 
 export const SECTOR_RADIUS = 1920;
 
-/**
- * Deterministic 32-bit PRNG (Mulberry32) so every sector seed reproduces identically.
- */
+export const FRONTIER_ZONES = [
+  { id: 'inner', radius: 640, name: 'ZONE I: INNER CORONA', risk: 'HIGH HEAT • THERMAL CORES', color: 'rgba(255, 132, 62, 0.42)' },
+  { id: 'mid', radius: 1260, name: 'ZONE II: MID BELTS', risk: 'GAS SKIM • CRYO FUEL', color: 'rgba(82, 227, 164, 0.34)' },
+  { id: 'outer', radius: 1860, name: 'ZONE III: OUTER ABYSS', risk: 'PRECURSOR RELICS • RIFT GATE', color: 'rgba(182, 134, 255, 0.36)' },
+];
+
 export function createSeededRng(seed = 42) {
   let state = (Number(seed) >>> 0) || 42;
   return function nextRandom() {
@@ -15,483 +18,201 @@ export function createSeededRng(seed = 42) {
   };
 }
 
-function jitter(rng, base, spread) {
-  return base + (rng() * 2 - 1) * spread;
-}
+const jitter = (rng, base, spread) => base + (rng() * 2 - 1) * spread;
 
-function buildAsteroidRing(rng, count, minRadius, maxRadius) {
+function buildAsteroidRing(rng, count, minR, maxR) {
   const rocks = [];
   for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2 + rng() * 0.22;
-    const dist = minRadius + rng() * (maxRadius - minRadius);
     const size = 2.6 + rng() * 5.2;
-    const vertices = [];
     const sides = 5 + Math.floor(rng() * 3);
+    const vertices = [];
     for (let s = 0; s < sides; s++) {
       const a = (s / sides) * Math.PI * 2;
       const r = size * (0.68 + rng() * 0.48);
       vertices.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
     }
-    rocks.push({
-      angle,
-      dist,
-      rotSpeed: (rng() - 0.5) * 0.35,
-      orbitSpeed: 0.015 + rng() * 0.025,
-      shade: 0.45 + rng() * 0.4,
-      vertices,
-    });
+    rocks.push({ angle: (i / count) * Math.PI * 2 + rng() * 0.22, dist: minR + rng() * (maxR - minR), orbitSpeed: 0.015 + rng() * 0.025, shade: 0.45 + rng() * 0.4, vertices });
   }
   return rocks;
 }
 
 function buildSurfaceFeatures(rng, kind) {
-  const bands = [];
-  const craters = [];
   const spires = [];
-  if (kind === 'gas_giant' || kind === 'oceanic') {
-    const count = kind === 'gas_giant' ? 7 : 5;
-    for (let i = 0; i < count; i++) {
-      bands.push({
-        offset: -0.78 + (i / (count - 1)) * 1.56,
-        thickness: 0.1 + rng() * 0.12,
-        alpha: 0.16 + rng() * 0.24,
-        wave: 0.04 + rng() * 0.08,
-      });
-    }
-  }
-  if (kind === 'volcanic' || kind === 'dwarf' || kind === 'relic_moon') {
-    const count = kind === 'relic_moon' ? 6 : 8;
-    for (let i = 0; i < count; i++) {
-      craters.push({
-        x: (rng() * 2 - 1) * 0.62,
-        y: (rng() * 2 - 1) * 0.62,
-        r: 0.09 + rng() * 0.16,
-      });
-    }
-  }
   if (kind === 'relic_moon') {
-    for (let i = 0; i < 5; i++) {
-      spires.push({
-        angle: (i / 5) * Math.PI * 2 + rng() * 0.4,
-        height: 0.22 + rng() * 0.16,
-      });
-    }
+    for (let i = 0; i < 6; i++) spires.push({ angle: (i / 6) * Math.PI * 2 + rng() * 0.35, height: 0.22 + rng() * 0.16 });
   }
-  return { bands, craters, spires };
+  return { spires };
 }
 
-/**
- * Generates a complete, playable, deterministic star system around Solis Cinder.
- */
+function makeBodySpec(id, name, subtitle, kind, overrides) {
+  return {
+    id, name, subtitle, kind,
+    landable: false, hazardRadius: 0, surveyDuration: 2.2,
+    fuelSource: false, anomaly: false, hiddenInitially: false,
+    coresReward: 1, fuelBonus: 0,
+    ...overrides,
+  };
+}
+
 export function generateSector(seed = 42) {
   const numericSeed = Number.isFinite(Number(seed)) ? Math.floor(Number(seed)) : 42;
   const rng = createSeededRng(numericSeed);
-
-  // Subtle seed rotation so seed=42 is visually balanced while other seeds vary organically
   const sectorTwist = numericSeed === 42 ? 0 : rng() * Math.PI * 2;
 
   const star = {
-    id: 'solis-cinder',
-    name: 'Solis Cinder',
-    subtitle: 'Remnant K-Class Ember Star',
-    kind: 'star',
-    x: 0,
-    y: 0,
-    orbitRadius: 0,
-    orbitAngle: 0,
-    orbitSpeed: 0,
-    radius: 108,
-    mass: 480000,
-    gravityRadius: 680,
-    hazardRadius: 215,
-    surveyRadius: 0,
-    discovered: true,
-    revealed: true,
-    surveyed: true,
-    palette: {
-      core: '#fff5d1',
-      mid: '#ff9d3b',
-      edge: '#b83214',
-      corona: 'rgba(255, 138, 48, 0.32)',
-    },
+    id: 'solis-cinder', name: 'Solis Cinder', subtitle: 'Remnant K-Class Ember Star', kind: 'star',
+    x: 0, y: 0, orbitRadius: 0, orbitAngle: 0, orbitSpeed: 0,
+    radius: 108, mass: 480000, gravityRadius: 680, hazardRadius: 215, surveyRadius: 0,
+    discovered: true, revealed: true, surveyed: true,
+    palette: { core: '#fff6d6', mid: '#ff9b38', edge: '#b52f12', corona: 'rgba(255, 138, 48, 0.34)' },
   };
 
   const bodySpecs = [
-    {
-      id: 'pyra-1',
-      name: 'Pyra-I',
-      subtitle: 'Tidal Forge-World',
-      kind: 'volcanic',
-      orbitRadius: 430,
-      baseAngle: -2.42,
-      orbitSpeed: 0.011,
-      radius: 34,
-      mass: 42000,
-      gravityRadius: 210,
-      hazardRadius: 64,
-      surveyRadius: 126,
-      surveyDuration: 2.3,
-      fuelSource: false,
-      anomaly: false,
-      hiddenInitially: false,
-      coresReward: 1,
-      fuelBonus: 0,
-      palette: {
-        base: '#5a2b24',
-        light: '#d96936',
-        dark: '#1b0b0e',
-        accent: '#ffb347',
-        halo: 'rgba(255, 118, 56, 0.34)',
-      },
+    makeBodySpec('pyra-1', 'Pyra-I', 'Tidal Caldera World', 'volcanic', {
+      landable: true, surfaceBiome: 'volcanic', surfaceTitle: 'PYRA-I BASALT CALDERA', surfaceGravity: 1.15, surfaceHazard: 'Thermal Vents',
+      orbitRadius: 430, baseAngle: -2.42, orbitSpeed: 0.011, radius: 36, mass: 42000, gravityRadius: 210, hazardRadius: 64, surveyRadius: 132,
+      palette: { base: '#59261f', light: '#e87638', dark: '#18090c', accent: '#ffba4d', halo: 'rgba(255, 120, 52, 0.38)' },
       logTag: '+1 CORE • THERMAL DATA',
-      logSummary: 'Tidal basalt vents emit high-yield fusion isotopes along the terminator.',
-      cardBody: 'Magma rifts glow across Pyra-I’s twilight ridge. Spectral readings confirm dormant pre-collapse thermal taps.',
-    },
-    {
-      id: 'aurelia-5',
-      name: 'Aurelia-V',
-      subtitle: 'Ringed Ochre Gas Giant',
-      kind: 'gas_giant',
-      orbitRadius: 720,
-      baseAngle: -0.46,
-      orbitSpeed: 0.0062,
-      radius: 64,
-      mass: 155000,
-      gravityRadius: 340,
-      hazardRadius: 84,
-      skimRadius: 186,
-      surveyRadius: 196,
-      surveyDuration: 2.4,
-      ringInner: 86,
-      ringOuter: 144,
-      ringTilt: -0.34,
-      fuelSource: true,
-      fuelRate: 17,
-      anomaly: false,
-      hiddenInitially: false,
-      coresReward: 1,
-      fuelBonus: 18,
-      palette: {
-        base: '#c98842',
-        light: '#f5cc82',
-        dark: '#2b1b12',
-        accent: '#5ce1e6',
-        ringA: 'rgba(242, 206, 138, 0.56)',
-        ringB: 'rgba(116, 214, 232, 0.36)',
-        halo: 'rgba(245, 198, 112, 0.35)',
-      },
+      logSummary: 'Magma rifts glow across Pyra-I; rover landing zone cleared on cooling caldera shelf.',
+      cardBody: 'Incandescent basalt fractures split Pyra-I’s twilight crust. Press [L] in orbit to deploy the surface rover and drill geothermal cores.',
+    }),
+    makeBodySpec('aurelia-5', 'Aurelia-V', 'Ringed Ochre Gas Giant', 'gas_giant', {
+      orbitRadius: 720, baseAngle: -0.46, orbitSpeed: 0.0062, radius: 66, mass: 155000, gravityRadius: 340, hazardRadius: 84,
+      skimRadius: 188, surveyRadius: 198, surveyDuration: 2.3, ringInner: 88, ringOuter: 148, ringTilt: -0.34,
+      fuelSource: true, fuelRate: 18, fuelBonus: 20,
+      palette: { base: '#c7833d', light: '#f7cf86', dark: '#26170e', accent: '#5ce1e6', ringA: 'rgba(244, 206, 136, 0.62)', ringB: 'rgba(116, 214, 232, 0.42)', halo: 'rgba(245, 194, 108, 0.36)' },
       logTag: '+1 CORE • FUEL SKIM',
-      logSummary: 'Hydrogen-helium upper bands permit safe Delta-V skimming inside outer rings.',
-      cardBody: 'Aurelia-V’s turquoise-ochre cloud decks carry rich deuterium currents. Skim its upper envelope with [E] to replenish Fuel Δv.',
-    },
-    {
-      id: 'relay-09',
-      name: 'Relay-09 "Albatross"',
-      subtitle: 'Derelict Survey Beacon',
-      kind: 'derelict',
-      orbitRadius: 860,
-      baseAngle: -0.14,
-      orbitSpeed: 0.0052,
-      radius: 24,
-      mass: 6500,
-      gravityRadius: 110,
-      hazardRadius: 0,
-      surveyRadius: 122,
-      surveyDuration: 1.9,
-      fuelSource: false,
-      anomaly: false,
-      hiddenInitially: false,
-      coresReward: 1,
-      fuelBonus: 12,
-      revealsId: 'vesper-3',
-      palette: {
-        base: '#8ea2bc',
-        light: '#e4ecf7',
-        dark: '#1d2738',
-        accent: '#ffae42',
-        halo: 'rgba(255, 174, 66, 0.32)',
-      },
+      logSummary: 'Ochre-turquoise storm bands allow safe ΔV skimming & outer-rim gravity slingshots.',
+      cardBody: 'Aurelia-V’s banded deuterium atmosphere refills Fuel Δv on close pass and slingshots Meridian-IV toward the Outer Abyss.',
+    }),
+    makeBodySpec('relay-09', 'Relay-09 "Albatross"', 'Derelict Survey Beacon', 'derelict', {
+      orbitRadius: 860, baseAngle: -0.14, orbitSpeed: 0.0052, radius: 25, mass: 6500, gravityRadius: 110, surveyRadius: 124, surveyDuration: 1.8,
+      fuelBonus: 12, revealsId: 'vesper-3',
+      palette: { base: '#8ea2bc', light: '#e4ecf7', dark: '#1d2738', accent: '#ffae42', halo: 'rgba(255, 174, 66, 0.34)' },
       logTag: '+1 CORE • BEACON CACHE',
       logSummary: 'Salvaged flight telemetry decrypted a resonant bearing toward Vesper-III.',
-      cardBody: 'The cracked hull of survey buoy Albatross still broadcasts an encrypted pulse log, exposing deep-sector resonance coordinates.',
-    },
-    {
-      id: 'thalassa-4',
-      name: 'Thalassa-IV',
-      subtitle: 'Oceanic Mist World',
-      kind: 'oceanic',
-      orbitRadius: 1020,
-      baseAngle: 1.18,
-      orbitSpeed: 0.0044,
-      radius: 44,
-      mass: 76000,
-      gravityRadius: 245,
-      hazardRadius: 0,
-      surveyRadius: 145,
-      surveyDuration: 2.3,
-      fuelSource: false,
-      anomaly: false,
-      hiddenInitially: false,
-      coresReward: 1,
-      fuelBonus: 8,
-      palette: {
-        base: '#1f649e',
-        light: '#64d3ef',
-        dark: '#0a1c36',
-        accent: '#dff8ff',
-        halo: 'rgba(77, 226, 240, 0.42)',
-      },
+      cardBody: 'The cracked hull of survey buoy Albatross still broadcasts encrypted pulse logs exposing precursor resonance on Vesper-III.',
+    }),
+    makeBodySpec('thalassa-4', 'Thalassa-IV', 'Oceanic Ice-Shelf World', 'oceanic', {
+      landable: true, surfaceBiome: 'oceanic_ice', surfaceTitle: 'THALASSA-IV GLACIAL ICE SHELF', surfaceGravity: 0.92, surfaceHazard: 'Cryo Mist',
+      orbitRadius: 1020, baseAngle: 1.18, orbitSpeed: 0.0044, radius: 45, mass: 76000, gravityRadius: 245, surveyRadius: 148, fuelBonus: 8,
+      palette: { base: '#1a5f96', light: '#68d8f2', dark: '#091930', accent: '#e3f9ff', halo: 'rgba(77, 226, 240, 0.42)' },
       logTag: '+1 CORE • HYDROSPHERE',
-      logSummary: 'Sub-surface thermal arches sustain bioluminescent kelp rings beneath mist.',
-      cardBody: 'Thalassa-IV’s sapphire ocean reflects Solis Cinder through silver storm eddies, yielding pristine atmospheric spectroscopy.',
-    },
-    {
-      id: 'kestrel-7',
-      name: 'Kestrel-7',
-      subtitle: 'Cryo-Plume Comet',
-      kind: 'comet',
-      orbitRadius: 1180,
-      baseAngle: 2.34,
-      orbitSpeed: 0.0074,
-      radius: 21,
-      mass: 9000,
-      gravityRadius: 115,
-      hazardRadius: 0,
-      skimRadius: 132,
-      surveyRadius: 132,
-      surveyDuration: 1.8,
-      fuelSource: true,
-      fuelRate: 22,
-      anomaly: false,
-      hiddenInitially: false,
-      coresReward: 1,
-      fuelBonus: 26,
-      palette: {
-        base: '#7adff5',
-        light: '#ebfcff',
-        dark: '#1c4259',
-        accent: '#52e3a4',
-        halo: 'rgba(122, 223, 245, 0.45)',
-      },
+      logSummary: 'Glacial ice shelves bridge a sapphire sea; deploy rover [L] to sample cryo vents.',
+      cardBody: 'Swirling cyclone decks and specular sapphire seas encircle Thalassa-IV’s equatorial ice shelves — prime rover drilling ground.',
+    }),
+    makeBodySpec('kestrel-7', 'Kestrel-7', 'Cryo-Plume Comet', 'comet', {
+      orbitRadius: 1180, baseAngle: 2.34, orbitSpeed: 0.0074, radius: 21, mass: 9000, gravityRadius: 115,
+      skimRadius: 135, surveyRadius: 135, surveyDuration: 1.7, fuelSource: true, fuelRate: 24, fuelBonus: 26,
+      palette: { base: '#7adff5', light: '#ebfcff', dark: '#1c4259', accent: '#52e3a4', halo: 'rgba(122, 223, 245, 0.45)' },
       logTag: '+1 CORE • CRYO FUEL',
-      logSummary: 'Pure ionized water-ice coma harvested cleanly for emergency reaction mass.',
-      cardBody: 'Kestrel-7 trails a shimmering cryo-plasma plume away from the star — a clean, zero-heat refueling oasis in mid-reach space.',
-    },
-    {
-      id: 'vesper-3',
-      name: 'Vesper-III',
-      subtitle: 'Crystalline Relic Moon',
-      kind: 'relic_moon',
-      orbitRadius: 1370,
-      baseAngle: -1.35,
-      orbitSpeed: 0.0033,
-      radius: 46,
-      mass: 68000,
-      gravityRadius: 235,
-      hazardRadius: 0,
-      surveyRadius: 156,
-      surveyDuration: 2.6,
-      fuelSource: false,
-      anomaly: true,
-      hiddenInitially: false,
-      coresReward: 2,
-      fuelBonus: 14,
-      revealsId: 'rift-gate',
-      grantsUpgradeChoice: true,
-      palette: {
-        base: '#3e428c',
-        light: '#93c8ff',
-        dark: '#11112e',
-        accent: '#4de2f0',
-        halo: 'rgba(98, 224, 255, 0.46)',
-      },
-      logTag: '+2 CORES • RELIC + GATE KEY',
-      logSummary: 'Precursor prism spires aligned and transmitted Outer Rift Jump Gate coordinates.',
-      cardBody: 'Geometric cyan spires crown Vesper-III’s fractured ice mantle. Decoding its harmonic lattice unlocks field-forged ship upgrades and exposes the Outer Rift Jump Gate.',
-    },
-    {
-      id: 'obsidian-vault',
-      name: 'Obsidian Vault-K',
-      subtitle: 'Shattered Asteroid Sanctuary',
-      kind: 'asteroid_vault',
-      orbitRadius: 1560,
-      baseAngle: 0.46,
-      orbitSpeed: 0.0028,
-      radius: 35,
-      mass: 38000,
-      gravityRadius: 190,
-      hazardRadius: 0,
-      surveyRadius: 148,
-      surveyDuration: 2.5,
-      fuelSource: false,
-      anomaly: true,
-      hiddenInitially: true,
-      coresReward: 2,
-      fuelBonus: 10,
-      grantsUpgradeChoice: true,
-      palette: {
-        base: '#434b5c',
-        light: '#9bb0c9',
-        dark: '#141720',
-        accent: '#f0be64',
-        halo: 'rgba(240, 190, 100, 0.38)',
-      },
+      logSummary: 'Ionized water-ice coma harvested cleanly for high-efficiency reaction mass.',
+      cardBody: 'Kestrel-7 trails a shimmering cryo-plasma plume away from Solis Cinder — a zero-heat refueling oasis in mid-belt space.',
+    }),
+    makeBodySpec('vesper-3', 'Vesper-III', 'Crystalline Relic Moon', 'relic_moon', {
+      landable: true, surfaceBiome: 'crystalline', surfaceTitle: 'VESPER-III CRYSTALLINE RIFT', surfaceGravity: 0.72, surfaceHazard: 'Low-G Rift',
+      orbitRadius: 1370, baseAngle: -1.35, orbitSpeed: 0.0033, radius: 47, mass: 68000, gravityRadius: 235, surveyRadius: 162, surveyDuration: 2.4,
+      anomaly: true, coresReward: 2, fuelBonus: 14, revealsId: 'rift-gate', grantsUpgradeChoice: true,
+      palette: { base: '#383d8a', light: '#96ceff', dark: '#0f102b', accent: '#4de2f0', halo: 'rgba(98, 224, 255, 0.48)' },
+      logTag: '+2 CORES • RELIC + LANDABLE',
+      logSummary: 'Prism spires revealed Outer Rift Jump Gate; land rover [L] to drill crystal cores.',
+      cardBody: 'Fractured indigo ice and luminous cyan spires crown Vesper-III. Press [L] to descend in the surface rover beneath Aurelia-V’s rings.',
+    }),
+    makeBodySpec('obsidian-vault', 'Obsidian Vault-K', 'Shattered Asteroid Sanctuary', 'asteroid_vault', {
+      orbitRadius: 1560, baseAngle: 0.46, orbitSpeed: 0.0028, radius: 35, mass: 38000, gravityRadius: 190, surveyRadius: 148, surveyDuration: 2.4,
+      anomaly: true, hiddenInitially: true, coresReward: 2, fuelBonus: 10, grantsUpgradeChoice: true,
+      palette: { base: '#434b5c', light: '#9bb0c9', dark: '#141720', accent: '#f0be64', halo: 'rgba(240, 190, 100, 0.38)' },
       logTag: '+2 CORES • VAULT ARCHIVE',
-      logSummary: 'Hidden inside a fractured basalt ring; vault caches ancient navigation charts.',
-      cardBody: 'Veiled behind drifting obsidian shards sits a golden archival ring. Its star-tables chart every gravity lane across the outer rim.',
-    },
-    {
-      id: 'cinder-2',
-      name: 'Cinder-II',
-      subtitle: 'Sulfuric Rim Dwarf',
-      kind: 'dwarf',
-      orbitRadius: 1690,
-      baseAngle: -2.92,
-      orbitSpeed: 0.0024,
-      radius: 30,
-      mass: 32000,
-      gravityRadius: 170,
-      hazardRadius: 0,
-      surveyRadius: 132,
-      surveyDuration: 2.1,
-      fuelSource: false,
-      anomaly: false,
-      hiddenInitially: true,
-      coresReward: 1,
-      fuelBonus: 16,
-      palette: {
-        base: '#9b5a34',
-        light: '#e8a866',
-        dark: '#26140c',
-        accent: '#ffd080',
-        halo: 'rgba(232, 168, 102, 0.34)',
-      },
-      logTag: '+1 CORE • FUEL CACHE',
-      logSummary: 'Expedition drop-pod recovered intact with sealed hydrazine reserve cells.',
-      cardBody: 'An ancient survey lander rests on Cinder-II’s rust plains, preserving sealed fuel canisters and deep-rim telemetry.',
-    },
-    {
-      id: 'rift-gate',
-      name: 'Outer Rift Jump Gate',
-      subtitle: 'Precursor Glass Singularity',
-      kind: 'jump_gate',
-      orbitRadius: 1840,
-      baseAngle: -0.82,
-      orbitSpeed: 0.0018,
-      radius: 50,
-      mass: 92000,
-      gravityRadius: 270,
-      hazardRadius: 0,
-      surveyRadius: 175,
-      surveyDuration: 2.8,
-      fuelSource: false,
-      anomaly: true,
-      isJumpGate: true,
-      hiddenInitially: true,
-      requiredCoresToActivate: 4,
-      coresReward: 2,
-      fuelBonus: 0,
-      palette: {
-        base: '#2b1b59',
-        light: '#b48bff',
-        dark: '#090617',
-        accent: '#4de2f0',
-        halo: 'rgba(164, 114, 255, 0.5)',
-      },
+      logSummary: 'Hidden inside a basalt ring; vault caches precursor navigation lanes & upgrades.',
+      cardBody: 'Veiled behind drifting obsidian shards sits a golden archival ring charting gravity slingshots across the Outer Abyss.',
+    }),
+    makeBodySpec('cinder-2', 'Cinder-II', 'Sulfuric Rim Dwarf', 'dwarf', {
+      landable: true, surfaceBiome: 'sulfuric_rim', surfaceTitle: 'CINDER-II RUST PLATEAU', surfaceGravity: 0.62, surfaceHazard: 'Sulfur Dust',
+      orbitRadius: 1690, baseAngle: -2.92, orbitSpeed: 0.0024, radius: 31, mass: 32000, gravityRadius: 170, surveyRadius: 136, surveyDuration: 2.0,
+      hiddenInitially: true, fuelBonus: 16,
+      palette: { base: '#9b5a34', light: '#e8a866', dark: '#26140c', accent: '#ffd080', halo: 'rgba(232, 168, 102, 0.36)' },
+      logTag: '+1 CORE • LANDABLE CACHE',
+      logSummary: 'Rust plains hold sealed hydrazine cells & intact precursor drop-pods.',
+      cardBody: 'An ancient survey lander rests on Cinder-II’s amber plateau. Descend with [L] to recover deep-rim core samples.',
+    }),
+    makeBodySpec('rift-gate', 'Outer Rift Jump Gate', 'Precursor Glass Singularity', 'jump_gate', {
+      orbitRadius: 1840, baseAngle: -0.82, orbitSpeed: 0.0018, radius: 54, mass: 92000, gravityRadius: 270, surveyRadius: 180, surveyDuration: 2.6,
+      anomaly: true, isJumpGate: true, hiddenInitially: true, requiredCoresToActivate: 4, coresReward: 2, grantsUpgradeChoice: true,
+      palette: { base: '#2b1b59', light: '#b48bff', dark: '#090617', accent: '#4de2f0', halo: 'rgba(164, 114, 255, 0.54)' },
       logTag: 'FINAL GATE • RIFT IGNITED',
-      logSummary: 'Precursor transit aperture stabilized; sector cartography transmitted home.',
-      cardBody: 'A luminous violet-cyan lensing ring suspended at the edge of Cinder Reach. Bring at least 4 Data Cores into orbit to ignite the gate and complete the expedition.',
-    },
+      logSummary: 'Precursor transit aperture stabilized; full Solis Cinder chart transmitted.',
+      cardBody: 'A rotating violet-gold singularity gate at the rim of Solis Cinder. Bring 4+ Data Cores and configure your final field upgrade to ignite transit.',
+    }),
   ];
 
   const bodies = bodySpecs.map((spec) => {
     const orbitAngle = spec.baseAngle + sectorTwist + (numericSeed === 42 ? 0 : jitter(rng, 0, 0.24));
     const orbitRadius = numericSeed === 42 ? spec.orbitRadius : jitter(rng, spec.orbitRadius, 36);
-    const body = {
-      ...spec,
-      orbitAngle,
-      orbitRadius,
-      x: Math.cos(orbitAngle) * orbitRadius,
-      y: Math.sin(orbitAngle) * orbitRadius,
-      revealed: !spec.hiddenInitially,
-      pinged: false,
-      pingPulse: 0,
-      surveyProgress: 0,
-      surveyed: false,
-      spin: rng() * Math.PI * 2,
+    return {
+      ...spec, orbitAngle, orbitRadius,
+      x: Math.cos(orbitAngle) * orbitRadius, y: Math.sin(orbitAngle) * orbitRadius,
+      revealed: !spec.hiddenInitially, pinged: false, pingPulse: 0, surveyProgress: 0, surveyed: false,
+      surfaceSamplesDone: 0, spin: rng() * Math.PI * 2,
       features: buildSurfaceFeatures(rng, spec.kind),
       asteroids: spec.kind === 'asteroid_vault' ? buildAsteroidRing(rng, 22, 54, 102) : [],
     };
-    return body;
   });
 
-  // Layered procedural background stars (parallax depth 0.08 to 0.42)
-  const stars = [];
-  const starTints = ['#ffffff', '#dceeff', '#ffe7c2', '#b9d8ff', '#ffd2a6'];
-  for (let i = 0; i < 420; i++) {
-    stars.push({
-      x: (rng() * 2 - 1) * 2600,
-      y: (rng() * 2 - 1) * 2600,
-      size: rng() < 0.09 ? 1.8 + rng() * 1.4 : 0.65 + rng() * 1.15,
-      depth: 0.08 + rng() * 0.34,
-      alpha: 0.3 + rng() * 0.7,
-      twinklePhase: rng() * Math.PI * 2,
-      twinkleSpeed: 0.6 + rng() * 2.2,
-      tint: starTints[Math.floor(rng() * starTints.length)],
-      flare: rng() < 0.055,
-    });
-  }
+  const starTints = ['#ffffff', '#ffe9c8', '#dceeff', '#ffd19c', '#c8e4ff'];
+  const stars = Array.from({ length: 420 }, () => ({
+    x: (rng() * 2 - 1) * 2600, y: (rng() * 2 - 1) * 2600,
+    size: rng() < 0.1 ? 1.8 + rng() * 1.4 : 0.65 + rng() * 1.15,
+    depth: 0.08 + rng() * 0.34, alpha: 0.32 + rng() * 0.68,
+    twinklePhase: rng() * Math.PI * 2, twinkleSpeed: 0.6 + rng() * 2.2,
+    tint: starTints[Math.floor(rng() * starTints.length)], flare: rng() < 0.06,
+  }));
 
-  // Deep-space volumetric nebula lobes for painterly richness
   const nebulae = [
-    { x: -580, y: -420, radius: 740, color: 'rgba(18, 92, 128, 0.22)', core: 'rgba(77, 226, 240, 0.08)' },
-    { x: 640, y: -260, radius: 680, color: 'rgba(138, 62, 28, 0.20)', core: 'rgba(245, 166, 74, 0.09)' },
-    { x: 160, y: 690, radius: 820, color: 'rgba(64, 34, 126, 0.22)', core: 'rgba(150, 96, 255, 0.08)' },
-    { x: -1150, y: 520, radius: 760, color: 'rgba(22, 74, 108, 0.18)', core: 'rgba(77, 226, 240, 0.07)' },
-    { x: 1280, y: -880, radius: 790, color: 'rgba(84, 38, 134, 0.24)', core: 'rgba(164, 114, 255, 0.10)' },
+    { x: -560, y: -400, radius: 780, color: 'rgba(148, 66, 28, 0.24)', core: 'rgba(255, 174, 84, 0.11)' },
+    { x: 640, y: -240, radius: 740, color: 'rgba(24, 96, 122, 0.24)', core: 'rgba(77, 226, 240, 0.10)' },
+    { x: 180, y: 690, radius: 840, color: 'rgba(92, 42, 134, 0.24)', core: 'rgba(176, 118, 255, 0.10)' },
+    { x: -1120, y: 520, radius: 780, color: 'rgba(128, 52, 34, 0.20)', core: 'rgba(240, 162, 78, 0.09)' },
+    { x: 1260, y: -860, radius: 820, color: 'rgba(72, 36, 136, 0.28)', core: 'rgba(122, 214, 255, 0.11)' },
   ].map((n) => ({
     ...n,
     x: n.x + (numericSeed === 42 ? 0 : jitter(rng, 0, 180)),
     y: n.y + (numericSeed === 42 ? 0 : jitter(rng, 0, 180)),
   }));
 
-  const totalCoresPossible = bodies.reduce((acc, b) => acc + b.coresReward, 0);
-
   return {
-    seed: numericSeed,
-    name: 'Cinder Reach',
-    radius: SECTOR_RADIUS,
-    star,
-    bodies,
-    stars,
-    nebulae,
-    totalCoresPossible,
+    seed: numericSeed, name: 'Solis Cinder', radius: SECTOR_RADIUS, frontierZones: FRONTIER_ZONES,
+    star, bodies, stars, nebulae,
+    totalCoresPossible: bodies.reduce((acc, b) => acc + b.coresReward, 0),
     maxCycles: 30,
   };
 }
 
-/**
- * Advances gentle orbital motion of celestial bodies around Solis Cinder.
- */
 export function stepSectorOrbits(sector, dt) {
-  for (const body of sector.bodies) {
-    body.orbitAngle += body.orbitSpeed * dt;
-    body.x = Math.cos(body.orbitAngle) * body.orbitRadius;
-    body.y = Math.sin(body.orbitAngle) * body.orbitRadius;
-    body.spin += dt * 0.18;
-    if (body.pingPulse > 0) {
-      body.pingPulse = Math.max(0, body.pingPulse - dt * 0.45);
-    }
-    if (body.asteroids.length > 0) {
-      for (const rock of body.asteroids) {
-        rock.angle += rock.orbitSpeed * dt;
-      }
-    }
+  for (const b of sector.bodies) {
+    b.orbitAngle += b.orbitSpeed * dt;
+    b.x = Math.cos(b.orbitAngle) * b.orbitRadius;
+    b.y = Math.sin(b.orbitAngle) * b.orbitRadius;
+    b.spin += dt * 0.18;
+    if (b.pingPulse > 0) b.pingPulse = Math.max(0, b.pingPulse - dt * 0.45);
+    for (const rock of b.asteroids) rock.angle += rock.orbitSpeed * dt;
   }
 }
 
 export function findBodyById(sector, id) {
   if (!id) return null;
-  if (sector.star.id === id) return sector.star;
-  return sector.bodies.find((b) => b.id === id) ?? null;
+  return sector.star.id === id ? sector.star : (sector.bodies.find((b) => b.id === id) ?? null);
+}
+
+export function findNearestLandableBody(ship, sector) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const b of sector.bodies) {
+    if (!b.landable || !b.revealed) continue;
+    const dist = Math.hypot(ship.x - b.x, ship.y - b.y);
+    if (dist <= Math.max(b.surveyRadius || 140, b.radius + 115) && dist < bestDist) {
+      bestDist = dist;
+      best = b;
+    }
+  }
+  return best;
 }
